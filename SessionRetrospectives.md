@@ -2,7 +2,7 @@
 
 | Session | Date | Summary |
 |---|---|---|
-| [Session 1](Session-1) | 2026-04-06 | Project setup, scan improvements, Forgejo repo, wiki, development practices |
+| [Session 1](Session1) | 2026-04-06 | Project setup, scan improvements, Forgejo repo, wiki, development practices |
 
 ---
 

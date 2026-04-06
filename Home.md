@@ -21,9 +21,9 @@ of what the directory contains and why.
 | Page | Contents |
 |---|---|
 | [Architecture](Architecture) | Module breakdown, data flow, AI pipeline |
-| [DevelopmentGuide](DevelopmentGuide) | Git workflow, naming conventions, commands |
+| [Development Guide](DevelopmentGuide) | Git workflow, naming conventions, commands |
 | [Roadmap](Roadmap) | Planned phases and open design questions |
-| [SessionRetrospectives](SessionRetrospectives) | Full session history |
+| [Session Retrospectives](SessionRetrospectives) | Full session history |
 
 ---
 

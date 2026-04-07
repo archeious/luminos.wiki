@@ -1,5 +1,9 @@
 # Architecture
 
+> This page is the high-level map. For a code-level walkthrough with
+> file:line references — how the dir loop actually works, where to add a
+> tool, what the cache really stores — read [Internals](Internals).
+
 ## Overview
 
 Luminos is a zero-dependency Python CLI at its base. The `--ai` flag layers an
@@ -50,25 +54,45 @@ scan(target)
 ```
 analyze_directory(report, target)
     │
-    ├── _discover_directories()     find all dirs, sort leaves-first
-    │
-    ├── per-directory loop (each dir, up to max_turns=14)
-    │       _build_dir_context()    list files + sizes
-    │       _get_child_summaries()  read cached child summaries
-    │       _run_dir_loop()         agent loop: read files, parse structure,
-    │                               write cache entries, submit_report
-    │                               Tools: read_file, list_directory,
-    │                               run_command, parse_structure,
-    │                               write_cache, think, checkpoint,
-    │                               flag, submit_report
-    │
-    ├── _run_synthesis()            one-shot aggregation of dir summaries
-    │       reads all "dir" cache entries
-    │       produces brief (2-4 sentences) + detailed (free-form)
-    │       Tools: read_cache, list_cache, flag, submit_report
-    │
-    └── returns (brief, detailed, flags)
+    └── _run_investigation()
+            │
+            ├── _get_investigation_id()    new UUID, or resume an existing one
+            │
+            ├── _discover_directories()    find all dirs, sort leaves-first
+            │
+            ├── _run_survey()              single short loop, max 3 turns
+            │       inputs: survey_signals + 2-level tree preview
+            │       Tools: submit_survey
+            │       output: shared description, approach, relevant_tools,
+            │       skip_tools, domain_notes, confidence
+            │       (skipped via _default_survey() on tiny targets)
+            │
+            ├── _filter_dir_tools(survey)  remove skip_tools (if confidence ≥ 0.5)
+            │
+            ├── per-directory loop (each uncached dir, up to max_turns=14)
+            │       _build_dir_context()    list files + sizes + MIME
+            │       _get_child_summaries()  read cached child summaries
+            │       _format_survey_block()  inject survey context into prompt
+            │       _run_dir_loop()         agent loop with budget check on
+            │                               every iteration; flushes a partial
+            │                               cache entry on budget breach
+            │       Tools: read_file, list_directory, run_command,
+            │              parse_structure, write_cache, think, checkpoint,
+            │              flag, submit_report
+            │
+            ├── _run_synthesis()            single loop, max 5 turns
+            │       reads all "dir" cache entries
+            │       produces brief (2-4 sentences) + detailed (free-form)
+            │       Tools: read_cache, list_cache, flag, submit_report
+            │       fallback: _synthesize_from_cache() if out of turns
+            │
+            └── returns (brief, detailed, flags)
 ```
+
+Token usage and the context budget are tracked by `_TokenTracker` in
+`ai.py`. The budget check uses the *most recent* call's `input_tokens`,
+not the cumulative sum across turns — see #44 and the
+[Internals](Internals) page §4.4 for why.
 
 ---
 
@@ -76,27 +100,47 @@ analyze_directory(report, target)
 
 Location: `/tmp/luminos/<investigation_id>/`
 
-Two entry types, both stored as JSONL:
+Layout:
 
-**File entries** (`files.jsonl`):
 ```
-{path, relative_path, size_bytes, category, summary, notable,
- notable_reason, cached_at}
+meta.json              investigation metadata
+files/<sha256>.json    one JSON file per cached file entry
+dirs/<sha256>.json     one JSON file per cached directory entry
+flags.jsonl            JSONL — appended on every flag tool call
+investigation.log     JSONL — appended on every tool call
 ```
 
-**Dir entries** (`dirs.jsonl`):
+File and dir entries are stored as one sha256-keyed JSON file per entry
+(not as JSONL) so that `has_entry(path)` is an O(1) `os.path.exists()`
+check rather than a file scan. Only `flags.jsonl` and `investigation.log`
+are JSONL.
+
+**File entries** (`files/<sha256>.json`):
 ```
-{path, relative_path, child_count, summary, dominant_category,
- notable_files, cached_at}
+{path, relative_path, size_bytes, category, summary, cached_at,
+ [confidence], [confidence_reason], [notable], [notable_reason]}
 ```
+
+**Dir entries** (`dirs/<sha256>.json`):
+```
+{path, relative_path, child_count, dominant_category, summary, cached_at,
+ [confidence], [confidence_reason], [notable_files],
+ [partial], [partial_reason]}
+```
+
+`partial: true` marks a dir entry written by the budget-breach early-exit
+path — the agent didn't reach `submit_report` and the summary was
+synthesized from already-cached file entries.
 
 **Flags** (`flags.jsonl`):
 ```
 {path, finding, severity}   severity: info | concern | critical
 ```
 
-Cache is reused across runs for the same target. `--fresh` ignores it.
-`--clear-cache` deletes it.
+Investigation IDs are persisted in `/tmp/luminos/investigations.json`
+keyed by absolute target path. Cache is reused across runs for the same
+target. `--fresh` mints a new investigation ID. `--clear-cache` deletes
+the entire cache root.
 
 ---
 

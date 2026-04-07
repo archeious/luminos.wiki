@@ -21,8 +21,9 @@ of what the directory contains and why.
 | Page | Contents |
 |---|---|
 | [Architecture](Architecture) | Module breakdown, data flow, AI pipeline |
-| [Development Guide](DevelopmentGuide) | Git workflow, naming conventions, commands |
-| [Roadmap](Roadmap) | Planned phases and open design questions |
+| [Internals](Internals) | Code-level tour: dir loop, cache, prompts, where to make changes |
+| [Development Guide](DevelopmentGuide) | Setup, git workflow, testing, commands |
+| [Roadmap](Roadmap) | Phase status — pointer to PLAN.md and open issues |
 | [Session Retrospectives](SessionRetrospectives) | Full session history |
 
 ---

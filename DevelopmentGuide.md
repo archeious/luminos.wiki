@@ -1,5 +1,10 @@
 # Development Guide
 
+> This page covers **how to set up, run, and test** Luminos. For a
+> code-level walkthrough of how the AI pipeline actually works — the dir
+> loop, the cache, the survey pass, where to add a tool — read
+> [Internals](Internals).
+
 ## Running Luminos
 
 ```bash

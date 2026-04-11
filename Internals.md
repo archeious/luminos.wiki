@@ -13,23 +13,24 @@ specific line number.
 
 ## 1. The two layers
 
-Luminos has a hard internal split:
+Luminos still has two internal layers, but they are no longer separated by
+a CLI flag. AI runs unconditionally on every invocation.
 
 | Layer | What it does | Imports |
 |---|---|---|
-| **Base scan** | Walks the directory, classifies files, counts lines, ranks recency, measures disk usage, prints a report. | stdlib only + GNU coreutils via subprocess. **No pip packages.** |
-| **AI pipeline** (`--ai`) | Runs a multi-pass agent investigation via the Claude API on top of the base scan output. | `anthropic`, `tree-sitter`, `python-magic` — all imported lazily. |
+| **Base scan** | Walks the directory, classifies files, counts lines, ranks recency, measures disk usage. Produces the `report` dict that feeds the agent. | stdlib + GNU coreutils via subprocess. |
+| **AI pipeline** | Runs a multi-pass agent investigation via the Claude API on top of the base scan output. | `anthropic`, `tree-sitter`, `python-magic`. |
 
-The split is enforced by lazy imports. `luminos.py:156` is the only place
-that imports from `luminos_lib.ai`, and it sits inside `if args.ai:`. You
-can grep the codebase to verify: nothing in the base scan modules imports
-anything from `ai.py`, `ast_parser.py`, or `prompts.py`. This means
-`python3 luminos.py /target` works on a stock Python 3 install with no
-packages installed at all.
+The base scan modules (`tree.py`, `filetypes.py`, `code.py`, `recency.py`,
+`disk.py`, `report.py`) still don't depend on `ai.py`, `ast_parser.py`, or
+`prompts.py`. This separation is convention rather than a hard constraint
+now: it keeps the base scan fast and easy to test, but it is no longer
+enforced by lazy imports. `luminos.py` imports from `luminos_lib.ai` at
+the bottom of `main()`, after the base scan has produced its `report`.
 
-When you change a base-scan module, the question to ask is: *does this
-introduce a top-level import of anything outside stdlib?* If yes, you've
-broken the constraint and the change must be rewritten.
+If `ANTHROPIC_API_KEY` is unset, `luminos.py` exits cleanly (exit 0) with
+a one-line hint *before* running the base scan, so the user isn't made to
+wait for a scan they can't use.
 
 ---
 

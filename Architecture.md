@@ -6,11 +6,13 @@
 
 ## Overview
 
-Luminos is a zero-dependency Python CLI at its base. The `--ai` flag layers an
-agentic investigation on top using the Claude API. The two layers are strictly
-separated — the base scan never requires pip packages.
+Luminos is an agentic Claude investigation tool. Every invocation runs the
+full pipeline: a base scan first to feed the agent its initial picture, then
+a survey pass, then per-directory dir loops, then a final synthesis pass.
+The base scan is not a standalone product, it is the agent's input.
 
-**Entry point:** `luminos.py` — argument parsing, scan orchestration, output routing.
+**Entry point:** `luminos.py` — argument parsing, scan orchestration, AI
+pipeline kickoff, output routing.
 
 ---
 
@@ -18,16 +20,14 @@ separated — the base scan never requires pip packages.
 
 | Module | Purpose | External commands |
 |---|---|---|
-| `luminos.py` | Entry point — arg parsing, scan(), main() | None |
+| `luminos.py` | Entry point — arg parsing, scan(), AI kickoff, main() | None |
 | `luminos_lib/tree.py` | Recursive directory tree with file sizes | None (os) |
 | `luminos_lib/filetypes.py` | Classifies files into 7 categories | `file --brief` |
 | `luminos_lib/code.py` | Language detection, LOC counting, large file flagging | `wc -l` |
 | `luminos_lib/recency.py` | Finds N most recently modified files | `find -printf` |
 | `luminos_lib/disk.py` | Per-directory disk usage | `du -b` |
 | `luminos_lib/report.py` | Formats report dict as terminal output | None |
-| `luminos_lib/watch.py` | Continuous monitoring loop with snapshot diffing | None |
-| `luminos_lib/capabilities.py` | Optional dependency detection, cache cleanup | None |
-| `luminos_lib/cache.py` | AI investigation cache — read/write/clear/flush | None |
+| `luminos_lib/cache.py` | Investigation cache — read/write/clear/flush | None |
 | `luminos_lib/ast_parser.py` | tree-sitter code structure parsing | tree-sitter |
 | `luminos_lib/prompts.py` | System prompt templates for AI loops | None |
 | `luminos_lib/ai.py` | Multi-pass agentic analysis via Claude API | anthropic, python-magic |
@@ -49,7 +49,7 @@ scan(target)
 
 ---
 
-## AI Pipeline (--ai flag)
+## AI Pipeline
 
 ```
 analyze_directory(report, target)
@@ -146,14 +146,17 @@ the entire cache root.
 
 ## Key Constraints
 
-- **Base tool: no pip dependencies.** tree, filetypes, code, disk, recency,
-  report, watch use only stdlib and GNU coreutils.
-- **AI deps are lazy.** `anthropic`, `tree-sitter`, `python-magic` imported
-  only when `--ai` is used. Missing packages produce a clear install error.
+- **AI investigation is the product.** The base scan exists to feed the agent.
+  There is no `--ai` flag. AI runs unconditionally on every invocation.
+- **Anthropic API key is required.** If `ANTHROPIC_API_KEY` is unset, luminos
+  exits cleanly (exit 0) with a one-line hint instead of running.
+- **Dependencies installed via `requirements.txt`.** anthropic, tree-sitter +
+  grammars, and python-magic are normal pip dependencies. `setup_env.sh`
+  creates a venv and installs them.
 - **Subprocess for OS tools.** LOC counting, file detection, disk usage, and
   recency shell out to GNU coreutils. Do not reimplement in pure Python.
 - **Graceful degradation everywhere.** Permission denied, subprocess timeouts,
-  missing API key — all handled without crashing.
+  individual dir-loop failures — all handled without crashing the run.
 
 ---
 

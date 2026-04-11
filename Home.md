@@ -1,9 +1,10 @@
 # Luminos
 
-Luminos is a file system intelligence tool — a zero-dependency Python CLI that
-scans a directory and produces a reconnaissance report. With `--ai` it runs a
-multi-pass agentic investigation via the Claude API, producing a deep analysis
-of what the directory contains and why.
+Luminos is a file system intelligence tool. Point it at a directory and it
+runs a multi-pass agentic investigation via the Claude API: a survey pass,
+isolated dir-loop agents per directory, and a synthesis pass that produces
+a project-level verdict with severity-ranked flags. A lightweight base scan
+runs first to feed the agent its initial picture of the target.
 
 ---
 
@@ -31,11 +32,11 @@ of what the directory contains and why.
 ## At a Glance
 
 ```bash
-python3 luminos.py <target>                  # base scan
-python3 luminos.py --ai <target>             # AI analysis
-python3 luminos.py --ai --refine <target>    # AI + refinement pass (planned)
-python3 luminos.py -x .git -x node_modules <target>   # exclude dirs
-python3 luminos.py --watch <target>          # continuous monitoring
+python3 luminos.py <target>                            # full investigation
+python3 luminos.py --fresh <target>                    # ignore cached results
+python3 luminos.py -x .git -x node_modules <target>    # exclude dirs
+python3 luminos.py --json -o report.json <target>      # JSON output
+python3 luminos.py --clear-cache                       # wipe /tmp/luminos/
 ```
 
 ---

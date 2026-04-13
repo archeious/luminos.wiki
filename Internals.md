@@ -313,32 +313,26 @@ is the entire payoff of leaves-first ordering.
 
 The trick: those subdirectory summaries only exist if the children
 were investigated *first*. If `src/` runs before `src/auth/`, the
-cache lookup at `ai.py:825` returns nothing. The function falls
-through to its default at `ai.py:832` and returns the string
-`(none — this is a leaf directory)`. The parent's system prompt
-silently loses all of its child context, and the agent has no way to
-know — the placeholder claims the dir is a leaf, which is a lie when
-the children just haven't been investigated yet. The dir summary
-degrades and the synthesis pass inherits the degradation.
+cache lookup returns nothing.
 
-**If you change the investigation order**, you have to do one of:
+**Phase 3 addressed this contract in two ways:**
 
-1. **Preserve the leaf-first invariant within whatever new order you
-   introduce.** A "priority-first" order can still process directories
-   leaves-first within each priority band, so children always run
-   before parents.
-2. **Explicitly handle the missing-child-summaries case in the
-   prompt.** Replace the lie ("leaf directory") with the truth
-   ("children not yet investigated") so the agent at least knows what
-   it doesn't have, and accept that some dirs will run with degraded
-   context.
+1. **Band-sorted ordering preserves leaf-first within priority bands.**
+   `_apply_plan()` groups directories into priority/default/shallow
+   bands but keeps the leaf-first sort within each band. So children
+   always run before their parents, even in "priority-first" mode.
 
-Phase 3's planning pass introduces the temptation to investigate
-priority dirs first. Both alternatives above are open. Whichever is
-chosen, this contract has to be addressed *explicitly* — the test
-class `TestDiscoverDirectories` (in `tests/test_ai_pure.py`) pins the
-current ordering, so any change will be loud, but the *reason* the
-ordering matters lives here.
+2. **The placeholder was fixed.** `_get_child_summaries()` now
+   distinguishes actual leaf directories ("this is a leaf directory")
+   from parents whose children haven't been investigated yet ("child
+   directories exist but have not been investigated yet"). The old
+   placeholder claimed every empty-cache case was a leaf, which was a
+   lie when children simply hadn't been processed yet.
+
+The test class `TestDiscoverDirectories` (in `tests/test_ai_pure.py`)
+pins the base leaf-first ordering. `TestGetChildSummaries` pins the
+updated placeholder behavior. See [Planning Pass](PlanningPass) for
+the full design.
 
 ---
 

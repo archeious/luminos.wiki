@@ -8,8 +8,9 @@
 
 Luminos is an agentic Claude investigation tool. Every invocation runs the
 full pipeline: a base scan first to feed the agent its initial picture, then
-a survey pass, then per-directory dir loops, then a final synthesis pass.
-The base scan is not a standalone product, it is the agent's input.
+a survey pass, a planning pass, per-directory dir loops with dynamic turn
+allocation, then a final synthesis pass. The base scan is not a standalone
+product, it is the agent's input.
 
 **Entry point:** `luminos.py` — argument parsing, scan orchestration, AI
 pipeline kickoff, output routing.
@@ -69,7 +70,17 @@ analyze_directory(report, target)
             │
             ├── _filter_dir_tools(survey)  remove skip_tools (if confidence ≥ 0.5)
             │
-            ├── per-directory loop (each uncached dir, up to max_turns=14)
+            ├── _run_planning()            single loop, max 3 turns
+            │       inputs: survey output + full tree + file signals
+            │       Tools: submit_plan
+            │       output: plan dict (priority/shallow/skip dirs,
+            │               turn allocations, investigation order)
+            │       (skipped on tiny targets or loaded from plan.json
+            │        on resumed runs)
+            │
+            ├── _apply_plan()              sort dirs into bands, build turn map
+            │
+            ├── per-directory loop (ordered by plan, dynamic max_turns)
             │       _build_dir_context()    list files + sizes + MIME
             │       _get_child_summaries()  read cached child summaries
             │       _format_survey_block()  inject survey context into prompt
@@ -78,7 +89,9 @@ analyze_directory(report, target)
             │                               cache entry on budget breach
             │       Tools: read_file, list_directory, run_command,
             │              parse_structure, write_cache, think, checkpoint,
-            │              flag, submit_report
+            │              flag, submit_report (with completeness)
+            │
+            ├── _write_plan_evaluation()   plan_evaluation.json quality metrics
             │
             ├── _run_synthesis()            single loop, max 5 turns
             │       reads all "dir" cache entries
@@ -104,6 +117,8 @@ Layout:
 
 ```
 meta.json              investigation metadata
+plan.json              planning pass output (cached for resumed runs)
+plan_evaluation.json   quality metrics: plan predictions vs outcomes
 files/<sha256>.json    one JSON file per cached file entry
 dirs/<sha256>.json     one JSON file per cached directory entry
 flags.jsonl            JSONL — appended on every flag tool call
@@ -170,19 +185,18 @@ the *latest* per-call `input_tokens` reading (the actual size of the
 context window in use), not the cumulative sum across turns. Early
 exit flushes partial cache on budget breach. See #44.
 
-**Per-loop turn cap.** Each dir loop runs for at most `max_turns = 14`
-turns. This is a sanity bound separate from the context budget — even
-on small targets the agent should produce a `submit_report` long
-before exhausting 14 turns. The cap exists to prevent runaway loops
-when the agent gets stuck (e.g. repeatedly retrying a failing tool
-call). If we observe legitimate investigations consistently hitting
-14, raise the cap; do not raise it speculatively.
+**Per-loop turn cap.** The planning pass assigns each directory a turn
+budget: priority dirs get 15-20 (capped at 25), shallow dirs get 5,
+default dirs get 10. This replaced the old fixed `max_turns=14`. The
+cap exists to prevent runaway loops when the agent gets stuck. The
+`plan_evaluation.json` quality report tracks turns used vs allocated
+per directory. See [Planning Pass](PlanningPass) for the full design.
 
 **Per-loop message history growth.** Tool results are appended to the
 message history and never evicted, so per-turn `input_tokens` grows
-roughly linearly across a loop (~1.5–2k per turn observed on
-codebase targets). At the current `max_turns=14` cap this stays well
-under 200k. Raising `max_turns` significantly (e.g. via Phase 3
-dynamic turn allocation) would expose this — see #51.
+roughly linearly across a loop (~1.5-2k per turn observed on
+codebase targets). At the current caps (max 25 turns for priority
+dirs) this stays under 200k. Raising caps significantly would
+expose this further. See #51.
 
 Pricing tracked and reported at end of each run.

@@ -10,9 +10,9 @@ runs first to feed the agent its initial picture of the target.
 
 ## Current State
 
-- **Phase:** Active development — core pipeline stable, scaling and domain intelligence planned
-- **Last worked on:** 2026-04-06
-- **Last commit:** merge: add -x/--exclude flag for directory exclusion
+- **Phase:** Active development — Phases 1-3 complete. Phase 3 added planning pass with dynamic turn allocation and quality instrumentation.
+- **Last worked on:** 2026-04-12
+- **Last commit:** feat(ai): Phase 3 investigation planning (#75)
 - **Blocking:** None
 
 ---
@@ -23,6 +23,7 @@ runs first to feed the agent its initial picture of the target.
 |---|---|
 | [Architecture](Architecture) | Module breakdown, data flow, AI pipeline |
 | [Internals](Internals) | Code-level tour: dir loop, cache, prompts, where to make changes |
+| [Planning Pass](PlanningPass) | Phase 3 design sketch: dynamic turn allocation, quality metrics |
 | [Development Guide](DevelopmentGuide) | Setup, git workflow, testing, commands |
 | [Roadmap](Roadmap) | Phase status — pointer to PLAN.md and open issues |
 | [Session Retrospectives](SessionRetrospectives) | Full session history |

@@ -23,8 +23,11 @@ are the ground truth for "is this shipped."
 | 1 | Confidence tracking | ✅ shipped |
 | 2 | Survey pass | ✅ shipped |
 | 2.5 | Context budget reliability (#44) | ✅ shipped |
-| 3 | Investigation planning | ⏳ next |
-| 3.5 | MCP backend abstraction (#39) | planned |
+| 2.6 | Pre-Phase-3 cleanup (#54, #57) | ✅ shipped |
+| 2.7 | Tool registration cleanup (#56) | ✅ shipped |
+| 2.8 | Pre-Phase-3 test coverage (#55, #70) | ✅ shipped |
+| 3 | Investigation planning (#8, #9, #10, #11, #74) | ✅ shipped |
+| 3.5 | MCP backend abstraction (#39) | ⏳ next (after #78, #79) |
 | 4 | External knowledge tools | planned |
 | 4.5 | Unit of analysis (#48) | planned |
 | 5 | Scale-tiered synthesis | planned |
